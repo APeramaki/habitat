@@ -1,6 +1,7 @@
 use crate::command::{CommandRunner, checked, require};
 use crate::config::Config;
 use crate::distrobox::inventory;
+use crate::engine::{self, Engine};
 use crate::error::{Error, Result};
 use crate::models::{Environment, EnvironmentStatus, validate_name};
 
@@ -9,8 +10,13 @@ pub fn start(runner: &impl CommandRunner, config: &Config, name: &str) -> Result
     if env.status == EnvironmentStatus::Running {
         return Ok(format!("{name} is already running"));
     }
-    // Distrobox 1.8 has no start command. Limit this to a box we already discovered.
-    checked(runner, "podman", &["start".to_string(), name.to_string()])?;
+    // Distrobox 1.8 has no start command. Use the same engine Distrobox would.
+    let engine = current_engine(runner)?;
+    checked(
+        runner,
+        engine.program(),
+        &["start".to_string(), name.to_string()],
+    )?;
     Ok(format!("started {name}"))
 }
 
@@ -38,7 +44,7 @@ pub fn start_and_stop_others(
 ) -> Result<String> {
     validate_name(name)?;
     require(runner, "distrobox")?;
-    require(runner, "podman")?;
+    let _engine = current_engine(runner)?;
     let items = inventory(runner, config)?;
     let selected = items
         .iter()
@@ -98,10 +104,14 @@ pub fn enter_args(name: &str) -> Vec<String> {
     vec!["enter".to_string(), "--name".to_string(), name.to_string()]
 }
 
+fn current_engine(runner: &impl CommandRunner) -> Result<Engine> {
+    engine::detect(runner, engine::configured_manager().as_deref())
+}
+
 fn live(runner: &impl CommandRunner, config: &Config, name: &str) -> Result<Environment> {
     validate_name(name)?;
     require(runner, "distrobox")?;
-    require(runner, "podman")?;
+    let _engine = current_engine(runner)?;
     inventory(runner, config)?
         .into_iter()
         .find(|env| env.name == name && env.status != EnvironmentStatus::Absent)
@@ -146,6 +156,21 @@ mod tests {
                 .any(|(_, args)| args.iter().any(|arg| arg == "missing"))
         );
         assert!(start(&runner, &config, "bad name").is_err());
+    }
+
+    #[test]
+    fn start_uses_docker_when_podman_is_absent() {
+        let mut runner = runner_with(&created("caltui"));
+        runner.bins.remove("podman");
+        runner.bins.insert("docker".to_string());
+        runner
+            .stdout
+            .insert("docker ps".to_string(), created("caltui"));
+        let config = parse_config("").unwrap();
+        assert_eq!(start(&runner, &config, "caltui").unwrap(), "started caltui");
+        assert!(runner.calls.borrow().iter().any(|(program, args)| {
+            program == "docker" && args == &["start".to_string(), "caltui".to_string()]
+        }));
     }
 
     #[test]

@@ -69,7 +69,6 @@ pub fn require(runner: &impl CommandRunner, program: &str) -> Result<()> {
     }
     Err(match program {
         "distrobox" => Error::DistroboxMissing,
-        "podman" => Error::PodmanMissing,
         "foot" => Error::FootMissing,
         other => Error::Command {
             program: other.to_string(),
@@ -163,10 +162,10 @@ impl FakeRunner {
     }
 
     pub fn key(program: &str, args: &[String]) -> String {
-        match (program, args.first().map(String::as_str)) {
-            ("podman", Some("ps")) => "podman ps".to_string(),
-            ("podman", Some("start")) => "podman start".to_string(),
-            ("distrobox", Some(cmd)) => format!("distrobox {cmd}"),
+        match args.first().map(String::as_str) {
+            Some("ps") => format!("{program} ps"),
+            Some("start") => format!("{program} start"),
+            Some(cmd) if program == "distrobox" => format!("distrobox {cmd}"),
             _ => program.to_string(),
         }
     }

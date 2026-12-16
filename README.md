@@ -7,7 +7,7 @@ The main interface is a Rosé Pine main TUI, meant to sit in a small floating Fo
 ## Dependencies
 
 - Distrobox
-- Podman
+- Podman or Docker. Habitat picks the same engine Distrobox would: Podman if it is on `PATH`, otherwise Docker. Set `DBX_CONTAINER_MANAGER` to force one.
 - Foot, if you want the floating window. From an existing terminal, Habitat draws in place.
 - A Sway snippet is optional. See `contrib/sway.conf`.
 
@@ -28,7 +28,7 @@ distrobox enter habitat -- bash -lc 'cargo build --release'
 cp target/release/habitat ~/.local/bin/
 ```
 
-The binary talks to host Distrobox and Podman. Run it on the host, not inside a box.
+The binary talks to host Distrobox and its container engine. Run it on the host, not inside a box.
 
 ## Config
 
@@ -90,9 +90,9 @@ With no terminal, `habitat` opens a Foot window sized to the list, app-id `habit
 - Details grows the floating window to fit, then shrinks it again on the way back. Up and down scroll if a line still does not fit.
 - The enter option replaces the Foot window with the box shell.
 - A missing description is filled with the short image name, such as `fedora:45`.
-- Start uses `podman start` because Distrobox 1.8 has no start command, and only after the name was discovered as a Distrobox.
+- Start uses `podman start` or `docker start` because Distrobox 1.8 has no start command, and only after the name was discovered as a Distrobox.
 
-A box Podman reports as `Created` is shown as stopped.
+A box the engine reports as `Created` is shown as stopped.
 
 ## Sway
 
@@ -110,7 +110,7 @@ bindsym $mod+b exec habitat
 
 - `distrobox is not installed or not on PATH`: the launcher is a host tool.
 - `foot is not installed`: run `habitat` from a terminal, or install Foot.
-- `podman failed`: start and discovery need the user Podman socket. Do not prefix Habitat with sudo.
+- `no container engine found` or `podman failed` / `docker failed`: start and discovery need the user engine socket. Do not prefix Habitat with sudo.
 - A status of `unknown` means Podman reported a state this version does not map. Details still show the raw string.
 
 ## Tests

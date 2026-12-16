@@ -2,6 +2,7 @@ mod cli;
 mod command;
 mod config;
 mod distrobox;
+mod engine;
 mod error;
 mod launcher;
 mod models;

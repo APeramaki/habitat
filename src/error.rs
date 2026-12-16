@@ -7,8 +7,10 @@ pub type Result<T> = std::result::Result<T, Error>;
 pub enum Error {
     #[error("distrobox is not installed or not on PATH")]
     DistroboxMissing,
-    #[error("podman is not installed or not on PATH")]
-    PodmanMissing,
+    #[error("no container engine found; install podman or docker")]
+    EngineMissing,
+    #[error("container engine `{0}` is not on PATH")]
+    EngineUnavailable(String),
     #[error("foot is not installed; run habitat inside a terminal instead")]
     FootMissing,
     #[error("invalid environment name `{0}`")]
@@ -41,7 +43,7 @@ pub enum Error {
     },
     #[error("invalid config: {0}")]
     ConfigInvalid(String),
-    #[error("failed to parse podman output: {0}")]
+    #[error("failed to parse container list: {0}")]
     Parse(String),
     #[error(transparent)]
     Io(#[from] io::Error),
