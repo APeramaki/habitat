@@ -1,0 +1,63 @@
+name: Release
+
+on:
+  push:
+    branches:
+      - main
+  workflow_dispatch:
+
+concurrency:
+  group: release-main
+  cancel-in-progress: true
+
+permissions:
+  contents: write
+
+jobs:
+  linux:
+    name: Build release (linux x86_64)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: dtolnay/rust-toolchain@stable
+
+      - uses: Swatinem/rust-cache@v2
+
+      - name: Build release
+        run: cargo build --release --locked
+
+      - name: Stage binary
+        run: |
+          strip target/release/habitat
+          cp target/release/habitat habitat-linux-x86_64
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: habitat-linux-x86_64
+          path: habitat-linux-x86_64
+          if-no-files-found: error
+
+      - name: Publish rolling release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cat > release-notes.md << EOF
+          Release build of ${GITHUB_SHA} for Linux x86_64.
+
+          Built on Ubuntu so it links an older glibc and runs on Fedora Atomic.
+
+          Install:
+
+              mkdir -p ~/.local/bin
+              curl -fsSL -o ~/.local/bin/habitat https://github.com/${GITHUB_REPOSITORY}/releases/download/continuous/habitat-linux-x86_64
+              chmod +x ~/.local/bin/habitat
+          EOF
+
+          gh release delete continuous --yes --cleanup-tag || true
+          gh release create continuous \
+            --target "${GITHUB_SHA}" \
+            --title "Continuous (main)" \
+            --notes-file release-notes.md \
+            --prerelease \
+            habitat-linux-x86_64
